@@ -624,7 +624,11 @@ public final class TraceletSdk {
         startBatteryBudgetSampling()
         startBehaviorSampling()
         preventSuspendManager.start()
-        serviceSessionManager.start()
+        if configManager.getLocationAuthorizationRequest() == "WhenInUse" {
+            serviceSessionManager.startWhenInUse()
+        } else {
+            serviceSessionManager.start()
+        }
 
         eventSender.sendEnabledChange(true)
         logger.info("start() — tracking started")
