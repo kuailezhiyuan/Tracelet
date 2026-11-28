@@ -1798,7 +1798,7 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
 
     public func locationManager(_ manager: CLLocationManager, didStartMonitoringFor region: CLRegion) {
         if stationaryExitMonitor.systemExited(region) != nil {
-            TraceletLog.lifecycle("stationary exit: system region registered")
+            TraceletLog.lifecycle("stationary exit: system region registered (id=\(region.identifier))")
         }
     }
 

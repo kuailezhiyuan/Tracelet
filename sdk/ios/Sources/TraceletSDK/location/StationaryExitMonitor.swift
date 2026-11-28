@@ -42,7 +42,10 @@ final class StationaryExitMonitor {
     func disarm(manager: CLLocationManager, endingSession: Bool = false) {
         identifier = nil
         anchor = nil
-        if let region { manager.stopMonitoring(for: region) }
+        if let region {
+            manager.stopMonitoring(for: region)
+            TraceletLog.lifecycle("stationary exit: requested system region removal (id=\(region.identifier))")
+        }
         region = nil
         if endingSession { latestAnchorCandidate = nil }
     }
