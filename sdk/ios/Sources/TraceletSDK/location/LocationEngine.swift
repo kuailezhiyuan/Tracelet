@@ -444,12 +444,13 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
     public var speedSink: ((Double) -> Void)?
     var stationaryExitWake: (() -> Void)?
     private let stationaryExitMonitor = StationaryExitMonitor()
-    private var supportsStationaryExit: Bool {
-        stateManager.sessionTrackingMode == .continuous &&
-            configManager.getMotionDetectionMode() == .smart &&
-            configManager.getStationaryTrackingMode() == .continuous &&
-            !configManager.getUseSignificantChangesOnly() &&
-            configManager.getStationaryExitRadiusMeters() > 0
+    private var stationaryExitRadius: CLLocationDistance? {
+        guard stateManager.sessionTrackingMode == .continuous,
+              configManager.getMotionDetectionMode() == .smart,
+              configManager.getStationaryTrackingMode() == .continuous,
+              !configManager.getUseSignificantChangesOnly() else { return nil }
+        let radius = configManager.getStationaryExitRadiusMeters()
+        return radius > 0 ? radius : nil
     }
 
     /// Optional sink for the speed of every **raw** fix, before the processor's
@@ -774,13 +775,8 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
     /// timer. Significant-location-change monitoring and background sessions
     /// remain active.
     public func switchToStationaryPeriodic() {
-        stationaryExitMonitor.disarm(manager: locationManager)
         TraceletLog.debug("[Tracelet] switchToStationaryPeriodic: stopping continuous, starting periodic timer")
-        isStationaryContinuousTracking = false
-        announceContinuousStop(becoming: "stationary periodic")
-        locationManager.stopUpdatingLocation()
-        cancelGpsLossTimer()
-        deactivateDeadReckoning()
+        parkContinuousUpdates(in: "stationary periodic")
 
         isPeriodicTracking = true
         // isTracking stays true so delegate callbacks are processed
@@ -793,13 +789,8 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
     /// Stops continuous `startUpdatingLocation()` but leaves region monitoring
     /// active. Background sessions remain active.
     public func switchToStationaryGeofences() {
-        stationaryExitMonitor.disarm(manager: locationManager)
         TraceletLog.debug("[Tracelet] switchToStationaryGeofences: stopping continuous, geofences remain active")
-        isStationaryContinuousTracking = false
-        announceContinuousStop(becoming: "stationary geofences")
-        locationManager.stopUpdatingLocation()
-        cancelGpsLossTimer()
-        deactivateDeadReckoning()
+        parkContinuousUpdates(in: "stationary geofences")
         // Region monitoring (geofences) is managed by GeofenceManager and
         // remains active. isTracking stays true for delegate callbacks.
     }
@@ -825,8 +816,8 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
         } else {
             start()
         }
-        if stationary && isContinuousStreaming && supportsStationaryExit {
-            stationaryExitMonitor.arm(radius: configManager.getStationaryExitRadiusMeters(), manager: locationManager)
+        if stationary, isContinuousStreaming, let radius = stationaryExitRadius {
+            stationaryExitMonitor.arm(radius: radius, manager: locationManager)
         } else {
             stationaryExitMonitor.disarm(manager: locationManager)
         }
@@ -860,27 +851,20 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
         startGpsLossTimer()
     }
 
-    /// Records the end of the continuous stream on the always-on channel, if it
-    /// was in fact running.
-    ///
-    /// The parks below stop `startUpdatingLocation()` without tearing the
-    /// session down, so they never went through ``stop()`` — the one place that
-    /// logged this. On Android the same transition runs through
-    /// `LocationEngine.stop()` and is recorded, so an iOS report was missing the
-    /// single line that says when GPS was parked: the evidence #409 was
-    /// diagnosed from, absent on exactly one of the two platforms.
-    private func announceContinuousStop(becoming mode: String) {
-        guard isContinuousStreaming else { return }
-        isContinuousStreaming = false
-        // Stationary-periodic and geofence parks are silent by design; leaving
-        // the watchdog armed would put a red line in every parked device's
-        // report, which is the fastest way to get the real one ignored (#407).
-        cancelSilenceWatchdog()
-        TraceletLog.lifecycle("location stream: continuous updates stopping — parking in \(mode)")
+    private func parkContinuousUpdates(in mode: String) {
+        stationaryExitMonitor.disarm(manager: locationManager)
+        isStationaryContinuousTracking = false
+        if isContinuousStreaming {
+            isContinuousStreaming = false
+            // A parked stream intentionally produces no continuous fixes.
+            cancelSilenceWatchdog()
+            TraceletLog.lifecycle("location stream: continuous updates stopping — parking in \(mode)")
+        }
+        locationManager.stopUpdatingLocation()
+        cancelGpsLossTimer()
+        deactivateDeadReckoning()
     }
 
-    /// The mirror of ``announceContinuousStop(becoming:)``: the stream is now
-    /// feeding, from a fresh ``start()`` or from a resume out of a park.
     private func announceContinuousStart(resuming: Bool) {
         guard !isContinuousStreaming else { return }
         isContinuousStreaming = true
@@ -1781,7 +1765,7 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
         // already have woken the session by the time the exit is handled.
         DispatchQueue.main.async { [weak self] in
             guard let self, self.stateManager.enabled, !self.stateManager.isMoving,
-                  self.isStationaryContinuousTracking, self.supportsStationaryExit,
+                  self.isStationaryContinuousTracking, self.stationaryExitRadius != nil,
                   self.stationaryExitMonitor.identifier == identifier,
                   let wake = self.stationaryExitWake else { return }
             self.stationaryExitMonitor.disarm(manager: self.locationManager)
@@ -1849,7 +1833,7 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
             return // Drop the mock location entirely.
         }
 
-        if stateManager.enabled && isContinuousStreaming && supportsStationaryExit {
+        if stateManager.enabled && isContinuousStreaming && stationaryExitRadius != nil {
             if let identifier = stationaryExitMonitor.observe(location, manager: locationManager) {
                 wakeFromStationaryExit(identifier, source: "recording fix")
             }

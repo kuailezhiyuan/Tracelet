@@ -24,13 +24,15 @@ final class StationaryExitMonitor {
     }
 
     func observe(_ location: CLLocation, manager: CLLocationManager, now: Date = Date()) -> String? {
+        let maxAge = identifier == nil ? Self.maxAnchorAge : Self.maxCurrentFixAge
+        guard isUsable(location, maxAge: maxAge, now: now) else { return nil }
+
         let previous = latestAnchorCandidate
-        let canAnchor = isAnchorCandidate(location, now: now)
-        let isCurrent = isUsable(location, maxAge: Self.maxCurrentFixAge, now: now)
-        if canAnchor, identifier == nil || isCurrent, previous.map({ location.timestamp > $0.timestamp }) ?? true {
+        let canAnchor = location.horizontalAccuracy <= 100
+        if canAnchor, previous.map({ location.timestamp > $0.timestamp }) ?? true {
             latestAnchorCandidate = location
         }
-        guard let identifier, isCurrent else { return nil }
+        guard let identifier else { return nil }
         guard anchor != nil || canAnchor else { return nil }
 
         // An older fix from this recording can prove displacement even when it
