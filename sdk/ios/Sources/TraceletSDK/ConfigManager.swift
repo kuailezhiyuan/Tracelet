@@ -294,11 +294,10 @@ public final class ConfigManager {
     public func getStationaryPeriodicAccuracy() -> Int { (cache["stationaryPeriodicAccuracy"] as? NSNumber)?.intValue ?? 1 }
     public func getSpeedWakeConfirmCount() -> Int { (cache["speedWakeConfirmCount"] as? NSNumber)?.intValue ?? 1 }
     // Preserve legacy behavior unless the app explicitly opts into independent Smart inputs.
-    func getStationaryExitRadiusMeters() -> Double {
-        (cache["stationaryExitRadiusMeters"] as? NSNumber)?.doubleValue ?? 0
-    }
-
     public func getEnableGpsTremorOverride() -> Bool { cache["enableGpsTremorOverride"] as? Bool ?? true }
+    func getStationaryExitDistanceMeters() -> Double {
+        (cache["stationaryExitDistanceMeters"] as? NSNumber)?.doubleValue ?? 0
+    }
 
     /// Shake threshold above which a sample counts as movement, in g
     /// (gravity-subtracted, which is what `CMMotionManager` reports directly).

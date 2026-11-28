@@ -184,7 +184,7 @@ class TraceletHostApiImpl: TraceletHostApi {
         dict["stationaryPeriodicInterval"] = c.motion.stationaryPeriodicInterval
         dict["stationaryPeriodicAccuracy"] = c.motion.stationaryPeriodicAccuracy?.rawValue
         dict["speedWakeConfirmCount"] = c.motion.speedWakeConfirmCount
-        dict["stationaryExitRadiusMeters"] = c.motion.stationaryExitRadiusMeters
+        dict["stationaryExitDistanceMeters"] = c.motion.stationaryExitDistanceMeters
         // Leave an omitted partial-update value unresolved at the bridge.
         dict["enableGpsTremorOverride"] = c.motion.enableGpsTremorOverride
 
