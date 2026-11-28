@@ -1775,19 +1775,19 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
     }
 
     public func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
-        if let identifier = stationaryExitMonitor.systemExited(region) {
-            wakeFromStationaryExit(identifier, source: "system region")
+        if stationaryExitMonitor.ownsSystemRegion(region) {
+            wakeFromStationaryExit(region.identifier, source: "system region")
         }
     }
 
     public func locationManager(_ manager: CLLocationManager, didStartMonitoringFor region: CLRegion) {
-        if stationaryExitMonitor.systemExited(region) != nil {
+        if stationaryExitMonitor.ownsSystemRegion(region) {
             TraceletLog.lifecycle("stationary exit: system region registered (id=\(region.identifier))")
         }
     }
 
     public func locationManager(_ manager: CLLocationManager, monitoringDidFailFor region: CLRegion?, withError error: Error) {
-        if let region, stationaryExitMonitor.systemExited(region) != nil {
+        if let region, stationaryExitMonitor.ownsSystemRegion(region) {
             TraceletLog.error("stationary exit: system region failed: \(error)")
         }
     }

@@ -17,18 +17,24 @@ final class StationaryExitMonitor {
     func arm(radius: CLLocationDistance, manager: CLLocationManager, now: Date = Date()) {
         guard radius.isFinite, radius > 0, identifier == nil else { return }
         self.radius = radius
-        self.identifier = Self.regionPrefix + UUID().uuidString
-        if let candidate = latestAnchorCandidate, isAnchorCandidate(candidate, now: now) {
-            setAnchor(candidate, manager: manager)
+        let identifier = Self.regionPrefix + UUID().uuidString
+        self.identifier = identifier
+        // The cached point already passed the coordinate and accuracy checks.
+        if let candidate = latestAnchorCandidate, (0...Self.maxAnchorAge).contains(now.timeIntervalSince(candidate.timestamp)) {
+            setAnchor(candidate, identifier: identifier, manager: manager)
         }
     }
 
     func observe(_ location: CLLocation, manager: CLLocationManager, now: Date = Date()) -> String? {
         let maxAge = identifier == nil ? Self.maxAnchorAge : Self.maxCurrentFixAge
-        guard isUsable(location, maxAge: maxAge, now: now) else { return nil }
+        let age = now.timeIntervalSince(location.timestamp)
+        let accuracy = location.horizontalAccuracy
+        guard (0...maxAge).contains(age), CLLocationCoordinate2DIsValid(location.coordinate),
+              accuracy.isFinite, accuracy > 0 else { return nil }
+        if #available(iOS 15.0, *), location.sourceInformation?.isSimulatedBySoftware == true { return nil }
 
         let previous = latestAnchorCandidate
-        let canAnchor = location.horizontalAccuracy <= 100
+        let canAnchor = accuracy <= 100
         if canAnchor, previous.map({ location.timestamp > $0.timestamp }) ?? true {
             latestAnchorCandidate = location
         }
@@ -39,10 +45,10 @@ final class StationaryExitMonitor {
         // is too old to place a system region at the start of this interval.
         if let reference = anchor ?? previous {
             guard location.timestamp > reference.timestamp else { return nil }
-            let displacement = location.distance(from: reference) - reference.horizontalAccuracy - location.horizontalAccuracy
+            let displacement = location.distance(from: reference) - reference.horizontalAccuracy - accuracy
             if displacement >= radius { return identifier }
         }
-        if anchor == nil { setAnchor(location, manager: manager) }
+        if anchor == nil { setAnchor(location, identifier: identifier, manager: manager) }
         return nil
     }
 
@@ -57,31 +63,12 @@ final class StationaryExitMonitor {
         if endingSession { latestAnchorCandidate = nil }
     }
 
-    private func discardOrphanedRegions(manager: CLLocationManager) {
-        for region in manager.monitoredRegions
-        where region.identifier.hasPrefix(Self.regionPrefix) && region.identifier != identifier {
-            manager.stopMonitoring(for: region)
-        }
+    func ownsSystemRegion(_ region: CLRegion) -> Bool {
+        identifier == region.identifier && self.region != nil
     }
 
-    func systemExited(_ region: CLRegion) -> String? {
-        self.region?.identifier == region.identifier ? identifier : nil
-    }
-
-    private func isUsable(_ location: CLLocation, maxAge: TimeInterval, now: Date) -> Bool {
-        if #available(iOS 15.0, *), location.sourceInformation?.isSimulatedBySoftware == true { return false }
-        let age = now.timeIntervalSince(location.timestamp)
-        return age >= 0 && age <= maxAge && CLLocationCoordinate2DIsValid(location.coordinate)
-            && location.horizontalAccuracy.isFinite && location.horizontalAccuracy > 0
-    }
-
-    private func isAnchorCandidate(_ location: CLLocation, now: Date) -> Bool {
-        isUsable(location, maxAge: Self.maxAnchorAge, now: now) && location.horizontalAccuracy <= 100
-    }
-
-    private func setAnchor(_ location: CLLocation, manager: CLLocationManager) {
+    private func setAnchor(_ location: CLLocation, identifier: String, manager: CLLocationManager) {
         anchor = location
-        guard let identifier else { return }
         guard manager.authorizationStatus == .authorizedAlways || manager.authorizationStatus == .authorizedWhenInUse,
               CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self),
               radius >= 100, radius <= manager.maximumRegionMonitoringDistance else {
@@ -89,7 +76,10 @@ final class StationaryExitMonitor {
             return
         }
 
-        discardOrphanedRegions(manager: manager)
+        for oldRegion in manager.monitoredRegions
+        where oldRegion.identifier.hasPrefix(Self.regionPrefix) && oldRegion.identifier != identifier {
+            manager.stopMonitoring(for: oldRegion)
+        }
         let region = CLCircularRegion(center: location.coordinate, radius: radius, identifier: identifier)
         region.notifyOnEntry = false
         self.region = region
