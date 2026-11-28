@@ -1313,6 +1313,7 @@ class TlMotionConfig {
     this.stationaryPeriodicAccuracy,
     this.speedWakeConfirmCount,
     this.enableGpsTremorOverride,
+    this.stationaryExitRadiusMeters,
   });
 
   int? stopTimeout;
@@ -1362,6 +1363,8 @@ class TlMotionConfig {
   /// Appended to preserve wire indexes; null keeps native compatibility defaults.
   bool? enableGpsTremorOverride;
 
+  double? stationaryExitRadiusMeters;
+
   List<Object?> _toList() {
     return <Object?>[
       stopTimeout,
@@ -1387,6 +1390,7 @@ class TlMotionConfig {
       stationaryPeriodicAccuracy,
       speedWakeConfirmCount,
       enableGpsTremorOverride,
+      stationaryExitRadiusMeters,
     ];
   }
 
@@ -1421,6 +1425,7 @@ class TlMotionConfig {
       stationaryPeriodicAccuracy: result[20] as TlDesiredAccuracy?,
       speedWakeConfirmCount: result[21] as int?,
       enableGpsTremorOverride: result[22] as bool?,
+      stationaryExitRadiusMeters: result[23] as double?,
     );
   }
 
@@ -1473,7 +1478,11 @@ class TlMotionConfig {
           other.stationaryPeriodicAccuracy,
         ) &&
         _deepEquals(speedWakeConfirmCount, other.speedWakeConfirmCount) &&
-        _deepEquals(enableGpsTremorOverride, other.enableGpsTremorOverride);
+        _deepEquals(enableGpsTremorOverride, other.enableGpsTremorOverride) &&
+        _deepEquals(
+          stationaryExitRadiusMeters,
+          other.stationaryExitRadiusMeters,
+        );
   }
 
   @override

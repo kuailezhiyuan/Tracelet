@@ -614,6 +614,31 @@ class LocationEngine(
 
     /** Optional callback invoked to feed effective speed to SpeedMotionManager. */
     var speedMotionSpeedSink: ((Double) -> Unit)? = null
+    internal var stationaryExitWake: (() -> Unit)? = null
+    private val stationaryExitMonitor = StationaryExitMonitor(context) { identifier ->
+        wakeFromStationaryExit(identifier, "system region")
+    }
+
+    private val supportsStationaryExit: Boolean
+        get() = keepsStationaryStream && config.getMotionDetectionMode() == MotionDetectionMode.SMART &&
+            config.getStationaryExitRadiusMeters() > 0
+
+    private fun wakeFromStationaryExit(identifier: String, source: String) {
+        // Finish processing the fix first. The ordinary motion pipeline may
+        // already have woken tracking using this or another input.
+        drHandler.post {
+            synchronized(this) {
+                val wake = stationaryExitWake ?: return@synchronized
+                if (!state.enabled || state.isMoving || !isStationaryContinuous ||
+                    stationaryPaceTarget != true || !supportsStationaryExit ||
+                    stationaryExitMonitor.identifier != identifier
+                ) return@synchronized
+                stationaryExitMonitor.disarm()
+                TraceletLog.lifecycle("stationary exit: waking from $source")
+                wake()
+            }
+        }
+    }
 
     /**
      * Optional sink for the speed of every **raw** fix, before the processor's
@@ -1030,6 +1055,7 @@ class LocationEngine(
         if (!state.enabled || !keepsStationaryStream || isPeriodicTracking) return
         if (stationaryPaceTarget != stationary) {
             stationaryPaceTarget = stationary
+            if (!stationary) stationaryExitMonitor.disarm()
             cancelPaceRetry()
         }
         if (pendingPaceCallback != null || paceRetryScheduled) return
@@ -1087,6 +1113,9 @@ class LocationEngine(
                     startGpsLossTimer()
                 } else {
                     removePaceCallback(previous)
+                }
+                if (stationary && target && supportsStationaryExit) {
+                    stationaryExitMonitor.arm(config.getStationaryExitRadiusMeters())
                 }
                 if (stationary != target) schedulePaceRetry()
             }
@@ -1150,6 +1179,7 @@ class LocationEngine(
         previousMotionLocation = null
         cancelPaceRetry()
         stationaryPaceTarget = null
+        stationaryExitMonitor.disarm(endingSession = true)
         val pending = pendingPaceCallback
         pendingPaceCallback = null
         if (pending != null) removePaceCallback(pending)
@@ -1808,6 +1838,12 @@ class LocationEngine(
                 events.sendProviderChange(providerState)
             }
             return // Drop the mock location entirely.
+        }
+
+        if (state.enabled && supportsStationaryExit) {
+            stationaryExitMonitor.observe(location)?.let { identifier ->
+                wakeFromStationaryExit(identifier, "recording fix")
+            }
         }
 
         // --- Geofence crossing evaluation on the RAW stream ---

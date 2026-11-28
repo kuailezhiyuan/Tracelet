@@ -442,6 +442,14 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
 
     /// Optional callback invoked to feed raw speed to SpeedMotionManager.
     public var speedSink: ((Double) -> Void)?
+    var stationaryExitWake: (() -> Void)?
+    private let stationaryExitMonitor = StationaryExitMonitor()
+    private var supportsStationaryExit: Bool {
+        configManager.getMotionDetectionMode() == .smart &&
+            configManager.getStationaryTrackingMode() == .continuous &&
+            !configManager.getUseSignificantChangesOnly() &&
+            configManager.getStationaryExitRadiusMeters() > 0
+    }
 
     /// Optional sink for the speed of every **raw** fix, before the processor's
     /// distance/accuracy/speed filters (#299).
@@ -514,6 +522,7 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
         self.locationManager = CLLocationManager()
         super.init()
         locationManager.delegate = self
+        stationaryExitMonitor.discardOrphanedRegions(manager: locationManager)
     }
 
     public func registerSink(_ sink: LocationDataSink) {
@@ -653,6 +662,7 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
         // with it: it belongs to the session that took the anchor.
         startupFixPending = false
         forceAcceptNextFilteredLocation = false
+        stationaryExitMonitor.disarm(manager: locationManager, endingSession: true)
         isStationaryContinuousTracking = false
         guard isTracking else { return }
         isTracking = false
@@ -764,6 +774,7 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
     /// timer. Significant-location-change monitoring and background sessions
     /// remain active.
     public func switchToStationaryPeriodic() {
+        stationaryExitMonitor.disarm(manager: locationManager)
         TraceletLog.debug("[Tracelet] switchToStationaryPeriodic: stopping continuous, starting periodic timer")
         isStationaryContinuousTracking = false
         announceContinuousStop(becoming: "stationary periodic")
@@ -782,6 +793,7 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
     /// Stops continuous `startUpdatingLocation()` but leaves region monitoring
     /// active. Background sessions remain active.
     public func switchToStationaryGeofences() {
+        stationaryExitMonitor.disarm(manager: locationManager)
         TraceletLog.debug("[Tracelet] switchToStationaryGeofences: stopping continuous, geofences remain active")
         isStationaryContinuousTracking = false
         announceContinuousStop(becoming: "stationary geofences")
@@ -812,6 +824,11 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
             resumeContinuousUpdates()
         } else {
             start()
+        }
+        if stationary && isContinuousStreaming && supportsStationaryExit {
+            stationaryExitMonitor.arm(radius: configManager.getStationaryExitRadiusMeters(), manager: locationManager)
+        } else {
+            stationaryExitMonitor.disarm(manager: locationManager)
         }
         if changed && isContinuousStreaming {
             let pace = stationary ? "stationary" : "moving"
@@ -1759,6 +1776,38 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
         }
     }
 
+    private func wakeFromStationaryExit(_ identifier: String, source: String) {
+        // Let this location finish processing. Native speed/sensor evidence can
+        // already have woken the session by the time the exit is handled.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.stateManager.enabled, !self.stateManager.isMoving,
+                  self.isStationaryContinuousTracking, self.supportsStationaryExit,
+                  self.stationaryExitMonitor.identifier == identifier,
+                  let wake = self.stationaryExitWake else { return }
+            self.stationaryExitMonitor.disarm(manager: self.locationManager)
+            TraceletLog.lifecycle("stationary exit: waking from \(source)")
+            wake()
+        }
+    }
+
+    public func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
+        if let identifier = stationaryExitMonitor.systemExited(region) {
+            wakeFromStationaryExit(identifier, source: "system region")
+        }
+    }
+
+    public func locationManager(_ manager: CLLocationManager, didStartMonitoringFor region: CLRegion) {
+        if stationaryExitMonitor.systemExited(region) != nil {
+            TraceletLog.lifecycle("stationary exit: system region registered")
+        }
+    }
+
+    public func locationManager(_ manager: CLLocationManager, monitoringDidFailFor region: CLRegion?, withError error: Error) {
+        if let region, stationaryExitMonitor.systemExited(region) != nil {
+            TraceletLog.error("stationary exit: system region failed: \(error)")
+        }
+    }
+
     // MARK: - CLLocationManagerDelegate
 
     public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
@@ -1798,6 +1847,12 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
                 eventDispatcher.sendProviderChange(providerState)
             }
             return // Drop the mock location entirely.
+        }
+
+        if stateManager.enabled && isContinuousStreaming && supportsStationaryExit {
+            if let identifier = stationaryExitMonitor.observe(location, manager: locationManager) {
+                wakeFromStationaryExit(identifier, source: "recording fix")
+            }
         }
 
         // --- Geofence crossing evaluation on the RAW stream ---

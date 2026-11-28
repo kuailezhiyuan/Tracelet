@@ -322,6 +322,7 @@ class TraceletHostApiImpl(
             put("stationaryPeriodicInterval", c.motion.stationaryPeriodicInterval)
             put("stationaryPeriodicAccuracy", c.motion.stationaryPeriodicAccuracy?.raw)
             put("speedWakeConfirmCount", c.motion.speedWakeConfirmCount)
+            put("stationaryExitRadiusMeters", c.motion.stationaryExitRadiusMeters)
             // Leave an omitted partial-update value unresolved at the bridge.
             put("enableGpsTremorOverride", c.motion.enableGpsTremorOverride)
         })

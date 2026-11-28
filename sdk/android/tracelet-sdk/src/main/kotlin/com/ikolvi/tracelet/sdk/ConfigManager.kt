@@ -724,6 +724,8 @@ class ConfigManager(context: Context) {
         getInt("speedWakeConfirmCount", DEFAULT_SPEED_WAKE_CONFIRM_COUNT)
 
     // Preserve legacy behavior unless the app explicitly opts into independent Smart inputs.
+    fun getStationaryExitRadiusMeters(): Double = getDouble("stationaryExitRadiusMeters", 0.0)
+
     fun getEnableGpsTremorOverride(): Boolean = getBool("enableGpsTremorOverride", true)
 
     // ---------------------------------------------------------------------------

@@ -1214,6 +1214,7 @@ class TraceletSdk private constructor(private val context: Context) {
                     speedMotionManager.getCurrentState() != "stationary",
                 )
             }
+            locationEngine.stationaryExitWake = { speedMotionManager.onManualPaceChange(true) }
             locationEngine.speedMotionSpeedSink = { speed -> speedMotionManager.onLocation(speed) }
             
             // Seed the machine with the last GPS speed this process actually
@@ -1804,6 +1805,7 @@ class TraceletSdk private constructor(private val context: Context) {
             "disableElasticity", "elasticityMultiplier",
         )
         val motionKeys = listOf(
+            "stationaryExitRadiusMeters",
             "motionDetectionMode", "shakeThreshold", "stillThreshold", "stillSampleCount",
             "stopTimeout", "motionTriggerDelay", "stopDetectionDelay", "disableStopDetection",
             "stopOnStationary", "triggerActivities", "minimumActivityRecognitionConfidence",

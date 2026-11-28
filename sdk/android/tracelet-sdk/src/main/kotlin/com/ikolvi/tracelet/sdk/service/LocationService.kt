@@ -1550,6 +1550,7 @@ class LocationService : Service(), DefaultLifecycleObserver {
                     )
                     smm.start()
                     bootSpeedMotionManager = smm
+                    engine.stationaryExitWake = { smm.onManualPaceChange(true) }
                     engine.speedMotionSpeedSink = { speed -> smm.onLocation(speed) }
 
                     coordinator.syncCurrentMode()
