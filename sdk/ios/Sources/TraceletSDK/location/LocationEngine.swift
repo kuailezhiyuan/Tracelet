@@ -450,7 +450,7 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
               configManager.getStationaryTrackingMode() == .continuous,
               !configManager.getUseSignificantChangesOnly() else { return nil }
         let radius = configManager.getStationaryExitRadiusMeters()
-        return radius > 0 ? radius : nil
+        return radius.isFinite && radius > 0 ? radius : nil
     }
 
     /// Optional sink for the speed of every **raw** fix, before the processor's
@@ -523,6 +523,10 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
         self.eventDispatcher = eventDispatcher
         self.locationManager = CLLocationManager()
         super.init()
+        // Remove stationary-exit regions left by builds that registered them.
+        for region in locationManager.monitoredRegions where region.identifier.hasPrefix("tracelet-stationary-exit-") {
+            locationManager.stopMonitoring(for: region)
+        }
         locationManager.delegate = self
     }
 
@@ -663,7 +667,7 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
         // with it: it belongs to the session that took the anchor.
         startupFixPending = false
         forceAcceptNextFilteredLocation = false
-        stationaryExitMonitor.disarm(manager: locationManager, endingSession: true)
+        stationaryExitMonitor.reset()
         isStationaryContinuousTracking = false
         guard isTracking else { return }
         isTracking = false
@@ -776,7 +780,11 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
     /// remain active.
     public func switchToStationaryPeriodic() {
         TraceletLog.debug("[Tracelet] switchToStationaryPeriodic: stopping continuous, starting periodic timer")
-        parkContinuousUpdates(in: "stationary periodic")
+        isStationaryContinuousTracking = false
+        announceContinuousStop(becoming: "stationary periodic")
+        locationManager.stopUpdatingLocation()
+        cancelGpsLossTimer()
+        deactivateDeadReckoning()
 
         isPeriodicTracking = true
         // isTracking stays true so delegate callbacks are processed
@@ -790,7 +798,11 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
     /// active. Background sessions remain active.
     public func switchToStationaryGeofences() {
         TraceletLog.debug("[Tracelet] switchToStationaryGeofences: stopping continuous, geofences remain active")
-        parkContinuousUpdates(in: "stationary geofences")
+        isStationaryContinuousTracking = false
+        announceContinuousStop(becoming: "stationary geofences")
+        locationManager.stopUpdatingLocation()
+        cancelGpsLossTimer()
+        deactivateDeadReckoning()
         // Region monitoring (geofences) is managed by GeofenceManager and
         // remains active. isTracking stays true for delegate callbacks.
     }
@@ -815,11 +827,6 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
             resumeContinuousUpdates()
         } else {
             start()
-        }
-        if stationary, isContinuousStreaming, let radius = stationaryExitRadius {
-            stationaryExitMonitor.arm(radius: radius, manager: locationManager)
-        } else {
-            stationaryExitMonitor.disarm(manager: locationManager)
         }
         if changed && isContinuousStreaming {
             let pace = stationary ? "stationary" : "moving"
@@ -851,20 +858,27 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
         startGpsLossTimer()
     }
 
-    private func parkContinuousUpdates(in mode: String) {
-        stationaryExitMonitor.disarm(manager: locationManager)
-        isStationaryContinuousTracking = false
-        if isContinuousStreaming {
-            isContinuousStreaming = false
-            // A parked stream intentionally produces no continuous fixes.
-            cancelSilenceWatchdog()
-            TraceletLog.lifecycle("location stream: continuous updates stopping — parking in \(mode)")
-        }
-        locationManager.stopUpdatingLocation()
-        cancelGpsLossTimer()
-        deactivateDeadReckoning()
+    /// Records the end of the continuous stream on the always-on channel, if it
+    /// was in fact running.
+    ///
+    /// The parks below stop `startUpdatingLocation()` without tearing the
+    /// session down, so they never went through ``stop()`` — the one place that
+    /// logged this. On Android the same transition runs through
+    /// `LocationEngine.stop()` and is recorded, so an iOS report was missing the
+    /// single line that says when GPS was parked: the evidence #409 was
+    /// diagnosed from, absent on exactly one of the two platforms.
+    private func announceContinuousStop(becoming mode: String) {
+        guard isContinuousStreaming else { return }
+        isContinuousStreaming = false
+        // Stationary-periodic and geofence parks are silent by design; leaving
+        // the watchdog armed would put a red line in every parked device's
+        // report, which is the fastest way to get the real one ignored (#407).
+        cancelSilenceWatchdog()
+        TraceletLog.lifecycle("location stream: continuous updates stopping — parking in \(mode)")
     }
 
+    /// The mirror of ``announceContinuousStop(becoming:)``: the stream is now
+    /// feeding, from a fresh ``start()`` or from a resume out of a park.
     private func announceContinuousStart(resuming: Bool) {
         guard !isContinuousStreaming else { return }
         isContinuousStreaming = true
@@ -1760,38 +1774,6 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
         }
     }
 
-    private func wakeFromStationaryExit(_ identifier: String, source: String) {
-        // Let this location finish processing. Native speed/sensor evidence can
-        // already have woken the session by the time the exit is handled.
-        DispatchQueue.main.async { [weak self] in
-            guard let self, self.stateManager.enabled, !self.stateManager.isMoving,
-                  self.isStationaryContinuousTracking, self.stationaryExitRadius != nil,
-                  self.stationaryExitMonitor.identifier == identifier,
-                  let wake = self.stationaryExitWake else { return }
-            self.stationaryExitMonitor.disarm(manager: self.locationManager)
-            TraceletLog.lifecycle("stationary exit: waking from \(source)")
-            wake()
-        }
-    }
-
-    public func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
-        if stationaryExitMonitor.ownsSystemRegion(region) {
-            wakeFromStationaryExit(region.identifier, source: "system region")
-        }
-    }
-
-    public func locationManager(_ manager: CLLocationManager, didStartMonitoringFor region: CLRegion) {
-        if stationaryExitMonitor.ownsSystemRegion(region) {
-            TraceletLog.lifecycle("stationary exit: system region registered (id=\(region.identifier))")
-        }
-    }
-
-    public func locationManager(_ manager: CLLocationManager, monitoringDidFailFor region: CLRegion?, withError error: Error) {
-        if let region, stationaryExitMonitor.ownsSystemRegion(region) {
-            TraceletLog.error("stationary exit: system region failed: \(error)")
-        }
-    }
-
     // MARK: - CLLocationManagerDelegate
 
     public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
@@ -1833,9 +1815,18 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
             return // Drop the mock location entirely.
         }
 
-        if stateManager.enabled && isContinuousStreaming && stationaryExitRadius != nil {
-            if let identifier = stationaryExitMonitor.observe(location, manager: locationManager) {
-                wakeFromStationaryExit(identifier, source: "recording fix")
+        let wakesByDisplacement: Bool
+        if stateManager.enabled, isContinuousStreaming, let radius = stationaryExitRadius {
+            wakesByDisplacement = stationaryExitMonitor.observe(location, stationary: isStationaryContinuousTracking, radius: radius)
+        } else {
+            wakesByDisplacement = false
+        }
+        defer {
+            // Give motion and speed processing of this fix the first chance to wake tracking.
+            if wakesByDisplacement, stateManager.enabled, !stateManager.isMoving,
+               isStationaryContinuousTracking, let wake = stationaryExitWake {
+                stationaryExitMonitor.reset()
+                wake()
             }
         }
 

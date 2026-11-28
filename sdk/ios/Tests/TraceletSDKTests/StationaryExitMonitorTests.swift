@@ -14,58 +14,36 @@ final class StationaryExitMonitorTests: XCTestCase {
         )
     }
 
-    func testFixedAnchorDisplacementSubtractsBothErrors() {
+    func testDisplacementUsesFixedAnchorAndSubtractsBothErrors() {
         let monitor = StationaryExitMonitor()
-        let manager = CLLocationManager()
-        XCTAssertNil(monitor.observe(fix(0, offset: -90), manager: manager, now: now))
-        monitor.arm(radius: 1_000, manager: manager, now: now)
-        XCTAssertNotNil(monitor.identifier)
-        XCTAssertNil(monitor.observe(fix(0.01, accuracy: 200), manager: manager, now: now))
-        XCTAssertNil(monitor.observe(fix(0.008), manager: manager, now: now))
-        XCTAssertEqual(monitor.observe(fix(0.012), manager: manager, now: now), monitor.identifier)
-        XCTAssertEqual(monitor.anchor?.coordinate.latitude, 0)
+        XCTAssertFalse(monitor.observe(fix(0, accuracy: 30, offset: -3), stationary: false, radius: 500, now: now))
+        XCTAssertFalse(monitor.observe(fix(0.003, offset: -2), stationary: true, radius: 500, now: now))
+        XCTAssertFalse(monitor.observe(fix(0.0048, offset: -1), stationary: true, radius: 500, now: now))
+        XCTAssertTrue(monitor.observe(fix(0.005, accuracy: 20), stationary: true, radius: 500, now: now))
     }
 
-    func testStaleAndUnusableFixesDoNotSetAnAnchor() {
+    func testOnlyAGpsQualityMovingFixCanBecomeAnchor() {
         let monitor = StationaryExitMonitor()
-        let manager = CLLocationManager()
-        XCTAssertNil(monitor.observe(fix(0, offset: -121), manager: manager, now: now))
-        monitor.arm(radius: 1_000, manager: manager, now: now)
-        XCTAssertNil(monitor.anchor)
-        XCTAssertNil(monitor.observe(fix(0, accuracy: 110), manager: manager, now: now))
-        XCTAssertNil(monitor.anchor)
-        XCTAssertNil(monitor.observe(fix(0, offset: -5), manager: manager, now: now))
-        XCTAssertEqual(monitor.anchor?.coordinate.latitude, 0)
-        XCTAssertNil(monitor.observe(fix(0.012, offset: -20), manager: manager, now: now))
+        XCTAssertFalse(monitor.observe(fix(0, accuracy: 51, offset: -5), stationary: false, radius: 500, now: now))
+        XCTAssertFalse(monitor.observe(fix(0, offset: -4), stationary: true, radius: 500, now: now))
+        XCTAssertFalse(monitor.observe(fix(0.01, offset: -3), stationary: true, radius: 500, now: now))
+        XCTAssertFalse(monitor.observe(fix(0, offset: -2), stationary: false, radius: 500, now: now))
+        XCTAssertFalse(monitor.observe(fix(0.01, accuracy: 51, offset: -1), stationary: false, radius: 500, now: now))
+        XCTAssertTrue(monitor.observe(fix(0.01), stationary: true, radius: 500, now: now))
     }
 
-    func testFirstReliableFixAfterLongGapCanWakeBeforeSettingAnchor() {
+    func testFirstFreshFixCanWakeAfterLongGap() {
         let monitor = StationaryExitMonitor()
-        let manager = CLLocationManager()
         let beforeGap = fix(0, offset: -600)
-        XCTAssertNil(monitor.observe(beforeGap, manager: manager, now: beforeGap.timestamp))
-        monitor.arm(radius: 1_000, manager: manager, now: now)
-        XCTAssertNil(monitor.anchor)
-
-        XCTAssertNil(monitor.observe(fix(1.35, accuracy: 110), manager: manager, now: now))
-        XCTAssertNil(monitor.observe(fix(1.35, offset: -16), manager: manager, now: now))
-        XCTAssertNil(monitor.anchor)
-        XCTAssertEqual(monitor.observe(fix(1.35), manager: manager, now: now), monitor.identifier)
-        XCTAssertNil(monitor.anchor)
+        XCTAssertFalse(monitor.observe(beforeGap, stationary: false, radius: 500, now: beforeGap.timestamp))
+        XCTAssertFalse(monitor.observe(fix(1.35, offset: -16), stationary: true, radius: 500, now: now))
+        XCTAssertTrue(monitor.observe(fix(1.35), stationary: true, radius: 500, now: now))
     }
 
-    func testDisarmInvalidatesOldCycleAndStopDropsAnchorCandidate() {
+    func testResetClearsPreviousAnchor() {
         let monitor = StationaryExitMonitor()
-        let manager = CLLocationManager()
-        monitor.arm(radius: 0, manager: manager, now: now)
-        XCTAssertNil(monitor.identifier)
-        _ = monitor.observe(fix(0, offset: -1), manager: manager, now: now)
-        monitor.arm(radius: 1_000, manager: manager, now: now)
-        let previous = monitor.identifier
-        monitor.disarm(manager: manager, endingSession: true)
-        XCTAssertNil(monitor.observe(fix(0.012, offset: -121), manager: manager, now: now))
-        monitor.arm(radius: 1_000, manager: manager, now: now)
-        XCTAssertNotEqual(monitor.identifier, previous)
-        XCTAssertNil(monitor.anchor)
+        XCTAssertFalse(monitor.observe(fix(0, offset: -1), stationary: false, radius: 500, now: now))
+        monitor.reset()
+        XCTAssertFalse(monitor.observe(fix(0.01), stationary: true, radius: 500, now: now))
     }
 }

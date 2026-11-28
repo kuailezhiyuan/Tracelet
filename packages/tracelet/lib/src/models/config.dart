@@ -2285,8 +2285,8 @@ class MotionConfig {
   /// while the phone is being held or shaken.
   bool get enableGpsTremorOverride => _enableGpsTremorOverride ?? true;
 
-  /// Distance from the stationary anchor that can wake SMART tracking in
-  /// continuous stationary mode on iOS and Android. Zero disables it.
+  /// Minimum displacement from the last accurate moving fix that can wake
+  /// continuous SMART tracking on iOS. Zero disables it.
   double get stationaryExitRadiusMeters => _stationaryExitRadiusMeters ?? 0;
 
   /// Parses [MotionDetectionMode] from a String name or int index.

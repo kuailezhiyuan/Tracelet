@@ -4443,10 +4443,10 @@ public final class TraceletSdk {
             smm.onManualPaceChange(isMoving: false)
         }
 
-        // Feed CLLocation.speed to the state machine on every fix
         locationEngine.stationaryExitWake = { [weak smm] in
             smm?.onManualPaceChange(isMoving: true)
         }
+        // Feed CLLocation.speed to the state machine on every fix
         locationEngine.speedSink = { [weak smm] speed in
             smm?.onLocation(speed: speed)
         }
