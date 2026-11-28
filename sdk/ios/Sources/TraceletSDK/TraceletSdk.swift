@@ -1111,7 +1111,6 @@ public final class TraceletSdk {
             "disableElasticity", "elasticityMultiplier",
         ]
         let motionKeys = [
-            "stationaryExitRadiusMeters",
             "motionDetectionMode", "shakeThreshold", "stillThreshold", "stillSampleCount",
             "stopTimeout", "motionTriggerDelay", "stopDetectionDelay", "disableStopDetection",
             "stopOnStationary", "triggerActivities", "minimumActivityRecognitionConfidence",

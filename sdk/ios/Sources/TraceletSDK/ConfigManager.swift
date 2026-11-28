@@ -295,8 +295,8 @@ public final class ConfigManager {
     public func getSpeedWakeConfirmCount() -> Int { (cache["speedWakeConfirmCount"] as? NSNumber)?.intValue ?? 1 }
     // Preserve legacy behavior unless the app explicitly opts into independent Smart inputs.
     public func getEnableGpsTremorOverride() -> Bool { cache["enableGpsTremorOverride"] as? Bool ?? true }
-    func getStationaryExitRadiusMeters() -> Double {
-        (cache["stationaryExitRadiusMeters"] as? NSNumber)?.doubleValue ?? 0
+    func getStationaryExitDistanceMeters() -> Double {
+        (cache["stationaryExitDistanceMeters"] as? NSNumber)?.doubleValue ?? 0
     }
 
     /// Shake threshold above which a sample counts as movement, in g

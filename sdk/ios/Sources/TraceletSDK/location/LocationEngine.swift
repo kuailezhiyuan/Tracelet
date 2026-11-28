@@ -444,13 +444,13 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
     public var speedSink: ((Double) -> Void)?
     var stationaryExitWake: (() -> Void)?
     private let stationaryExitMonitor = StationaryExitMonitor()
-    private var stationaryExitRadius: CLLocationDistance? {
+    private var stationaryExitDistance: CLLocationDistance? {
         guard stateManager.sessionTrackingMode == .continuous,
               configManager.getMotionDetectionMode() == .smart,
               configManager.getStationaryTrackingMode() == .continuous,
               !configManager.getUseSignificantChangesOnly() else { return nil }
-        let radius = configManager.getStationaryExitRadiusMeters()
-        return radius.isFinite && radius > 0 ? radius : nil
+        let distance = configManager.getStationaryExitDistanceMeters()
+        return distance.isFinite && distance > 0 ? distance : nil
     }
 
     /// Optional sink for the speed of every **raw** fix, before the processor's
@@ -523,10 +523,6 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
         self.eventDispatcher = eventDispatcher
         self.locationManager = CLLocationManager()
         super.init()
-        // Remove stationary-exit regions left by builds that registered them.
-        for region in locationManager.monitoredRegions where region.identifier.hasPrefix("tracelet-stationary-exit-") {
-            locationManager.stopMonitoring(for: region)
-        }
         locationManager.delegate = self
     }
 
@@ -1804,20 +1800,11 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
         let bgTaskId = BackgroundTaskHelper.shared.begin("locationUpdate")
         defer { BackgroundTaskHelper.shared.end(bgTaskId) }
 
-        // --- Mock location rejection (defense-in-depth) ---
-        if configManager.getRejectMockLocations() && isLocationMock(location) {
-            if !mockLocationWarningFired {
-                mockLocationWarningFired = true
-                var providerState = buildProviderState()
-                providerState["mockLocationsDetected"] = true
-                eventDispatcher.sendProviderChange(providerState)
-            }
-            return // Drop the mock location entirely.
-        }
-
         let wakesByDisplacement: Bool
-        if stateManager.enabled, isContinuousStreaming, let radius = stationaryExitRadius {
-            wakesByDisplacement = stationaryExitMonitor.observe(location, stationary: isStationaryContinuousTracking, radius: radius)
+        if stateManager.enabled, isContinuousStreaming, let threshold = stationaryExitDistance {
+            wakesByDisplacement = stationaryExitMonitor.observe(
+                locations, stationary: isStationaryContinuousTracking, threshold: threshold
+            )
         } else {
             wakesByDisplacement = false
         }
@@ -1828,6 +1815,17 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
                 stationaryExitMonitor.reset()
                 wake()
             }
+        }
+
+        // --- Mock location rejection (defense-in-depth) ---
+        if configManager.getRejectMockLocations() && isLocationMock(location) {
+            if !mockLocationWarningFired {
+                mockLocationWarningFired = true
+                var providerState = buildProviderState()
+                providerState["mockLocationsDetected"] = true
+                eventDispatcher.sendProviderChange(providerState)
+            }
+            return // Drop the mock location entirely.
         }
 
         // --- Geofence crossing evaluation on the RAW stream ---

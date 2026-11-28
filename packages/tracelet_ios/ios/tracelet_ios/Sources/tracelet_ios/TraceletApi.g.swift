@@ -1206,7 +1206,7 @@ struct TlMotionConfig: Hashable {
   var speedWakeConfirmCount: Int64? = nil
   /// Appended to preserve wire indexes; null keeps native compatibility defaults.
   var enableGpsTremorOverride: Bool? = nil
-  var stationaryExitRadiusMeters: Double? = nil
+  var stationaryExitDistanceMeters: Double? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -1234,7 +1234,7 @@ struct TlMotionConfig: Hashable {
     let stationaryPeriodicAccuracy: TlDesiredAccuracy? = nilOrValue(pigeonVar_list[20])
     let speedWakeConfirmCount: Int64? = nilOrValue(pigeonVar_list[21])
     let enableGpsTremorOverride: Bool? = nilOrValue(pigeonVar_list[22])
-    let stationaryExitRadiusMeters: Double? = nilOrValue(pigeonVar_list[23])
+    let stationaryExitDistanceMeters: Double? = nilOrValue(pigeonVar_list[23])
 
     return TlMotionConfig(
       stopTimeout: stopTimeout,
@@ -1260,7 +1260,7 @@ struct TlMotionConfig: Hashable {
       stationaryPeriodicAccuracy: stationaryPeriodicAccuracy,
       speedWakeConfirmCount: speedWakeConfirmCount,
       enableGpsTremorOverride: enableGpsTremorOverride,
-      stationaryExitRadiusMeters: stationaryExitRadiusMeters
+      stationaryExitDistanceMeters: stationaryExitDistanceMeters
     )
   }
   func toList() -> [Any?] {
@@ -1288,14 +1288,14 @@ struct TlMotionConfig: Hashable {
       stationaryPeriodicAccuracy,
       speedWakeConfirmCount,
       enableGpsTremorOverride,
-      stationaryExitRadiusMeters,
+      stationaryExitDistanceMeters,
     ]
   }
   static func == (lhs: TlMotionConfig, rhs: TlMotionConfig) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return deepEqualsTraceletApi(lhs.stopTimeout, rhs.stopTimeout) && deepEqualsTraceletApi(lhs.motionTriggerDelay, rhs.motionTriggerDelay) && deepEqualsTraceletApi(lhs.disableMotionActivityUpdates, rhs.disableMotionActivityUpdates) && deepEqualsTraceletApi(lhs.isMoving, rhs.isMoving) && deepEqualsTraceletApi(lhs.activityRecognitionInterval, rhs.activityRecognitionInterval) && deepEqualsTraceletApi(lhs.minimumActivityRecognitionConfidence, rhs.minimumActivityRecognitionConfidence) && deepEqualsTraceletApi(lhs.disableStopDetection, rhs.disableStopDetection) && deepEqualsTraceletApi(lhs.stopDetectionDelay, rhs.stopDetectionDelay) && deepEqualsTraceletApi(lhs.stopOnStationary, rhs.stopOnStationary) && deepEqualsTraceletApi(lhs.activityTypes, rhs.activityTypes) && deepEqualsTraceletApi(lhs.stationaryRadius, rhs.stationaryRadius) && deepEqualsTraceletApi(lhs.useSignificantChangesOnly, rhs.useSignificantChangesOnly) && deepEqualsTraceletApi(lhs.shakeThreshold, rhs.shakeThreshold) && deepEqualsTraceletApi(lhs.stillThreshold, rhs.stillThreshold) && deepEqualsTraceletApi(lhs.stillSampleCount, rhs.stillSampleCount) && deepEqualsTraceletApi(lhs.motionDetectionMode, rhs.motionDetectionMode) && deepEqualsTraceletApi(lhs.speedMovingThreshold, rhs.speedMovingThreshold) && deepEqualsTraceletApi(lhs.speedStationaryDelay, rhs.speedStationaryDelay) && deepEqualsTraceletApi(lhs.stationaryTrackingMode, rhs.stationaryTrackingMode) && deepEqualsTraceletApi(lhs.stationaryPeriodicInterval, rhs.stationaryPeriodicInterval) && deepEqualsTraceletApi(lhs.stationaryPeriodicAccuracy, rhs.stationaryPeriodicAccuracy) && deepEqualsTraceletApi(lhs.speedWakeConfirmCount, rhs.speedWakeConfirmCount) && deepEqualsTraceletApi(lhs.enableGpsTremorOverride, rhs.enableGpsTremorOverride) && deepEqualsTraceletApi(lhs.stationaryExitRadiusMeters, rhs.stationaryExitRadiusMeters)
+    return deepEqualsTraceletApi(lhs.stopTimeout, rhs.stopTimeout) && deepEqualsTraceletApi(lhs.motionTriggerDelay, rhs.motionTriggerDelay) && deepEqualsTraceletApi(lhs.disableMotionActivityUpdates, rhs.disableMotionActivityUpdates) && deepEqualsTraceletApi(lhs.isMoving, rhs.isMoving) && deepEqualsTraceletApi(lhs.activityRecognitionInterval, rhs.activityRecognitionInterval) && deepEqualsTraceletApi(lhs.minimumActivityRecognitionConfidence, rhs.minimumActivityRecognitionConfidence) && deepEqualsTraceletApi(lhs.disableStopDetection, rhs.disableStopDetection) && deepEqualsTraceletApi(lhs.stopDetectionDelay, rhs.stopDetectionDelay) && deepEqualsTraceletApi(lhs.stopOnStationary, rhs.stopOnStationary) && deepEqualsTraceletApi(lhs.activityTypes, rhs.activityTypes) && deepEqualsTraceletApi(lhs.stationaryRadius, rhs.stationaryRadius) && deepEqualsTraceletApi(lhs.useSignificantChangesOnly, rhs.useSignificantChangesOnly) && deepEqualsTraceletApi(lhs.shakeThreshold, rhs.shakeThreshold) && deepEqualsTraceletApi(lhs.stillThreshold, rhs.stillThreshold) && deepEqualsTraceletApi(lhs.stillSampleCount, rhs.stillSampleCount) && deepEqualsTraceletApi(lhs.motionDetectionMode, rhs.motionDetectionMode) && deepEqualsTraceletApi(lhs.speedMovingThreshold, rhs.speedMovingThreshold) && deepEqualsTraceletApi(lhs.speedStationaryDelay, rhs.speedStationaryDelay) && deepEqualsTraceletApi(lhs.stationaryTrackingMode, rhs.stationaryTrackingMode) && deepEqualsTraceletApi(lhs.stationaryPeriodicInterval, rhs.stationaryPeriodicInterval) && deepEqualsTraceletApi(lhs.stationaryPeriodicAccuracy, rhs.stationaryPeriodicAccuracy) && deepEqualsTraceletApi(lhs.speedWakeConfirmCount, rhs.speedWakeConfirmCount) && deepEqualsTraceletApi(lhs.enableGpsTremorOverride, rhs.enableGpsTremorOverride) && deepEqualsTraceletApi(lhs.stationaryExitDistanceMeters, rhs.stationaryExitDistanceMeters)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -1323,7 +1323,7 @@ struct TlMotionConfig: Hashable {
     deepHashTraceletApi(value: stationaryPeriodicAccuracy, hasher: &hasher)
     deepHashTraceletApi(value: speedWakeConfirmCount, hasher: &hasher)
     deepHashTraceletApi(value: enableGpsTremorOverride, hasher: &hasher)
-    deepHashTraceletApi(value: stationaryExitRadiusMeters, hasher: &hasher)
+    deepHashTraceletApi(value: stationaryExitDistanceMeters, hasher: &hasher)
   }
 }
 

@@ -1907,7 +1907,7 @@ class MotionConfig {
     DesiredAccuracy? stationaryPeriodicAccuracy,
     int? speedWakeConfirmCount,
     bool? enableGpsTremorOverride,
-    double? stationaryExitRadiusMeters,
+    double? stationaryExitDistanceMeters,
   }) : _stopTimeout = stopTimeout,
        _motionTriggerDelay = motionTriggerDelay,
        _disableMotionActivityUpdates = disableMotionActivityUpdates,
@@ -1932,7 +1932,7 @@ class MotionConfig {
        _stationaryPeriodicAccuracy = stationaryPeriodicAccuracy,
        _speedWakeConfirmCount = speedWakeConfirmCount,
        _enableGpsTremorOverride = enableGpsTremorOverride,
-       _stationaryExitRadiusMeters = stationaryExitRadiusMeters,
+       _stationaryExitDistanceMeters = stationaryExitDistanceMeters,
        // The bounds constrain only values the caller actually supplied — an
        // unset field carries no value to validate (#321).
        assert(
@@ -2042,8 +2042,9 @@ class MotionConfig {
       speedWakeConfirmCount: map.containsKey('speedWakeConfirmCount')
           ? ensureInt(map['speedWakeConfirmCount'], fallback: 1)
           : null,
-      stationaryExitRadiusMeters: map.containsKey('stationaryExitRadiusMeters')
-          ? ensureDouble(map['stationaryExitRadiusMeters'], fallback: 0)
+      stationaryExitDistanceMeters:
+          map.containsKey('stationaryExitDistanceMeters')
+          ? ensureDouble(map['stationaryExitDistanceMeters'], fallback: 0)
           : null,
       enableGpsTremorOverride: map.containsKey('enableGpsTremorOverride')
           ? ensureBool(map['enableGpsTremorOverride'], fallback: true)
@@ -2074,7 +2075,7 @@ class MotionConfig {
   final DesiredAccuracy? _stationaryPeriodicAccuracy;
   final int? _speedWakeConfirmCount;
   final bool? _enableGpsTremorOverride;
-  final double? _stationaryExitRadiusMeters;
+  final double? _stationaryExitDistanceMeters;
   final double? _shakeThreshold;
   final double? _stillThreshold;
   final int? _stillSampleCount;
@@ -2285,9 +2286,10 @@ class MotionConfig {
   /// while the phone is being held or shaken.
   bool get enableGpsTremorOverride => _enableGpsTremorOverride ?? true;
 
-  /// Minimum displacement from the last accurate moving fix that can wake
-  /// continuous SMART tracking on iOS. Zero disables it.
-  double get stationaryExitRadiusMeters => _stationaryExitRadiusMeters ?? 0;
+  /// Displacement threshold in meters for waking continuous iOS SMART tracking
+  /// from stationary mode. The distance from the last accurate moving fix is
+  /// reduced by both fixes' horizontal accuracies. Zero disables it.
+  double get stationaryExitDistanceMeters => _stationaryExitDistanceMeters ?? 0;
 
   /// Parses [MotionDetectionMode] from a String name or int index.
   static MotionDetectionMode _parseMotionDetectionMode(Object? raw) {
@@ -2362,8 +2364,8 @@ class MotionConfig {
         other._speedWakeConfirmCount ?? _speedWakeConfirmCount,
     enableGpsTremorOverride:
         other._enableGpsTremorOverride ?? _enableGpsTremorOverride,
-    stationaryExitRadiusMeters:
-        other._stationaryExitRadiusMeters ?? _stationaryExitRadiusMeters,
+    stationaryExitDistanceMeters:
+        other._stationaryExitDistanceMeters ?? _stationaryExitDistanceMeters,
   );
 
   /// Returns this config with every field pinned to its effective value.
@@ -2406,7 +2408,7 @@ class MotionConfig {
     stationaryPeriodicAccuracy: stationaryPeriodicAccuracy,
     speedWakeConfirmCount: speedWakeConfirmCount,
     enableGpsTremorOverride: enableGpsTremorOverride,
-    stationaryExitRadiusMeters: stationaryExitRadiusMeters,
+    stationaryExitDistanceMeters: stationaryExitDistanceMeters,
   );
 
   /// Serializes to a map.
@@ -2456,8 +2458,8 @@ class MotionConfig {
         'speedWakeConfirmCount': _speedWakeConfirmCount,
       if (_enableGpsTremorOverride != null)
         'enableGpsTremorOverride': _enableGpsTremorOverride,
-      if (_stationaryExitRadiusMeters != null)
-        'stationaryExitRadiusMeters': _stationaryExitRadiusMeters,
+      if (_stationaryExitDistanceMeters != null)
+        'stationaryExitDistanceMeters': _stationaryExitDistanceMeters,
     };
   }
 
@@ -2495,7 +2497,7 @@ class MotionConfig {
         : TlDesiredAccuracy.values[_stationaryPeriodicAccuracy.index],
     speedWakeConfirmCount: _speedWakeConfirmCount,
     enableGpsTremorOverride: _enableGpsTremorOverride,
-    stationaryExitRadiusMeters: _stationaryExitRadiusMeters,
+    stationaryExitDistanceMeters: _stationaryExitDistanceMeters,
   );
 
   @override
@@ -2531,7 +2533,7 @@ class MotionConfig {
           _stationaryPeriodicAccuracy == other._stationaryPeriodicAccuracy &&
           _speedWakeConfirmCount == other._speedWakeConfirmCount &&
           _enableGpsTremorOverride == other._enableGpsTremorOverride &&
-          _stationaryExitRadiusMeters == other._stationaryExitRadiusMeters;
+          _stationaryExitDistanceMeters == other._stationaryExitDistanceMeters;
 
   @override
   String toString() =>
@@ -2568,7 +2570,7 @@ class MotionConfig {
     _stationaryPeriodicAccuracy,
     _speedWakeConfirmCount,
     _enableGpsTremorOverride,
-    _stationaryExitRadiusMeters,
+    _stationaryExitDistanceMeters,
   ]);
 }
 
