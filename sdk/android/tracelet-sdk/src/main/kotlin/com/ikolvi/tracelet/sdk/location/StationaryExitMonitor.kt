@@ -60,23 +60,26 @@ internal class StationaryExitMonitor(
     @Synchronized
     fun observe(location: Location, now: Long = SystemClock.elapsedRealtime()): String? {
         val previous = latestAnchorCandidate
-        if (isAnchorCandidate(location, now) &&
+        val canAnchor = isAnchorCandidate(location, now)
+        val isCurrent = isUsable(location, MAX_CURRENT_FIX_AGE_MS, now)
+        if (canAnchor && (identifier == null || isCurrent) &&
             (previous == null || location.elapsedRealtimeNanos > previous.elapsedRealtimeNanos)
         ) {
             latestAnchorCandidate = Location(location)
         }
         val identifier = identifier ?: return null
-        if (!isUsable(location, MAX_CURRENT_FIX_AGE_MS, now)) return null
-        val anchor = anchor
-        if (anchor == null) {
-            if (isAnchorCandidate(location, now)) setAnchor(Location(location))
-            return null
-        }
+        if (!isCurrent || (anchor == null && !canAnchor)) return null
 
-        val displacement = location.distanceTo(anchor).toDouble() - location.accuracy - anchor.accuracy
-        return identifier.takeIf {
-            location.elapsedRealtimeNanos > anchor.elapsedRealtimeNanos && displacement >= radius
+        // An older fix from this recording can prove displacement even when it
+        // is too old to place a system region at the start of this interval.
+        val reference = anchor ?: previous
+        if (reference != null) {
+            if (location.elapsedRealtimeNanos <= reference.elapsedRealtimeNanos) return null
+            val displacement = location.distanceTo(reference).toDouble() - location.accuracy - reference.accuracy
+            if (displacement >= radius) return identifier
         }
+        if (anchor == null) setAnchor(Location(location))
+        return null
     }
 
     @Synchronized

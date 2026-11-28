@@ -24,19 +24,24 @@ final class StationaryExitMonitor {
     }
 
     func observe(_ location: CLLocation, manager: CLLocationManager, now: Date = Date()) -> String? {
-        if isAnchorCandidate(location, now: now),
-           latestAnchorCandidate.map({ location.timestamp > $0.timestamp }) ?? true {
+        let previous = latestAnchorCandidate
+        let canAnchor = isAnchorCandidate(location, now: now)
+        let isCurrent = isUsable(location, maxAge: Self.maxCurrentFixAge, now: now)
+        if canAnchor, identifier == nil || isCurrent, previous.map({ location.timestamp > $0.timestamp }) ?? true {
             latestAnchorCandidate = location
         }
-        guard let identifier, isUsable(location, maxAge: Self.maxCurrentFixAge, now: now) else { return nil }
-        guard let anchor else {
-            if isAnchorCandidate(location, now: now) { setAnchor(location, manager: manager) }
-            return nil
-        }
+        guard let identifier, isCurrent else { return nil }
+        guard anchor != nil || canAnchor else { return nil }
 
-        let displacement = location.distance(from: anchor) - anchor.horizontalAccuracy - location.horizontalAccuracy
-        guard location.timestamp > anchor.timestamp, displacement >= radius else { return nil }
-        return identifier
+        // An older fix from this recording can prove displacement even when it
+        // is too old to place a system region at the start of this interval.
+        if let reference = anchor ?? previous {
+            guard location.timestamp > reference.timestamp else { return nil }
+            let displacement = location.distance(from: reference) - reference.horizontalAccuracy - location.horizontalAccuracy
+            if displacement >= radius { return identifier }
+        }
+        if anchor == nil { setAnchor(location, manager: manager) }
+        return nil
     }
 
     func disarm(manager: CLLocationManager, endingSession: Bool = false) {

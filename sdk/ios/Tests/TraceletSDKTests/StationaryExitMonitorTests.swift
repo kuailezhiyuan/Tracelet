@@ -39,6 +39,21 @@ final class StationaryExitMonitorTests: XCTestCase {
         XCTAssertNil(monitor.observe(fix(0.012, offset: -20), manager: manager, now: now))
     }
 
+    func testFirstReliableFixAfterLongGapCanWakeBeforeSettingAnchor() {
+        let monitor = StationaryExitMonitor()
+        let manager = CLLocationManager()
+        let beforeGap = fix(0, offset: -600)
+        XCTAssertNil(monitor.observe(beforeGap, manager: manager, now: beforeGap.timestamp))
+        monitor.arm(radius: 1_000, manager: manager, now: now)
+        XCTAssertNil(monitor.anchor)
+
+        XCTAssertNil(monitor.observe(fix(1.35, accuracy: 110), manager: manager, now: now))
+        XCTAssertNil(monitor.observe(fix(1.35, offset: -16), manager: manager, now: now))
+        XCTAssertNil(monitor.anchor)
+        XCTAssertEqual(monitor.observe(fix(1.35), manager: manager, now: now), monitor.identifier)
+        XCTAssertNil(monitor.anchor)
+    }
+
     func testDisarmInvalidatesOldCycleAndStopDropsAnchorCandidate() {
         let monitor = StationaryExitMonitor()
         let manager = CLLocationManager()

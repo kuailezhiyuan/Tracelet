@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class StationaryExitMonitorTest {
-    private val now = 240_000L
+    private val now = 1_000_000L
     private val monitor = StationaryExitMonitor(ApplicationProvider.getApplicationContext<Context>()) {}
 
     private fun fix(lat: Double, error: Float = 10f, offset: Long = 0) =
@@ -45,6 +45,17 @@ class StationaryExitMonitorTest {
         assertNull(monitor.observe(fix(0.0, offset = -20_000), now))
         assertNull(monitor.observe(fix(0.02), now))
         assertEquals(monitor.identifier, monitor.observe(fix(0.0), now))
+    }
+
+    @Test
+    fun firstReliableFixAfterLongGapCanWakeBeforeSettingAnchor() {
+        val gap = 600_000L
+        monitor.observe(fix(0.0, offset = -gap), now - gap)
+        monitor.arm(1_000.0, now)
+
+        assertNull(monitor.observe(fix(1.35, error = 110f), now))
+        assertNull(monitor.observe(fix(1.35, offset = -16_000), now))
+        assertEquals(monitor.identifier, monitor.observe(fix(1.35), now))
     }
 
     @Test
