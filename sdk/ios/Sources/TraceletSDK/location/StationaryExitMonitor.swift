@@ -47,7 +47,7 @@ final class StationaryExitMonitor {
         if endingSession { latestAnchorCandidate = nil }
     }
 
-    func discardOrphanedRegions(manager: CLLocationManager) {
+    private func discardOrphanedRegions(manager: CLLocationManager) {
         for region in manager.monitoredRegions
         where region.identifier.hasPrefix(Self.regionPrefix) && region.identifier != identifier {
             manager.stopMonitoring(for: region)
@@ -72,13 +72,14 @@ final class StationaryExitMonitor {
     private func setAnchor(_ location: CLLocation, manager: CLLocationManager) {
         anchor = location
         guard let identifier else { return }
-        guard CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self),
-              manager.authorizationStatus == .authorizedAlways || manager.authorizationStatus == .authorizedWhenInUse,
+        guard manager.authorizationStatus == .authorizedAlways || manager.authorizationStatus == .authorizedWhenInUse,
+              CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self),
               radius >= 100, radius <= manager.maximumRegionMonitoringDistance else {
             TraceletLog.lifecycle("stationary exit: system region unavailable; using recording fixes")
             return
         }
 
+        discardOrphanedRegions(manager: manager)
         let region = CLCircularRegion(center: location.coordinate, radius: radius, identifier: identifier)
         region.notifyOnEntry = false
         self.region = region

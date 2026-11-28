@@ -445,7 +445,8 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
     var stationaryExitWake: (() -> Void)?
     private let stationaryExitMonitor = StationaryExitMonitor()
     private var supportsStationaryExit: Bool {
-        configManager.getMotionDetectionMode() == .smart &&
+        stateManager.sessionTrackingMode == .continuous &&
+            configManager.getMotionDetectionMode() == .smart &&
             configManager.getStationaryTrackingMode() == .continuous &&
             !configManager.getUseSignificantChangesOnly() &&
             configManager.getStationaryExitRadiusMeters() > 0
@@ -522,7 +523,6 @@ public final class LocationEngine: NSObject, CLLocationManagerDelegate {
         self.locationManager = CLLocationManager()
         super.init()
         locationManager.delegate = self
-        stationaryExitMonitor.discardOrphanedRegions(manager: locationManager)
     }
 
     public func registerSink(_ sink: LocationDataSink) {
