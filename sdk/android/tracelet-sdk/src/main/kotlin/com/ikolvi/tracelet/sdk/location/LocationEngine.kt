@@ -140,10 +140,8 @@ class LocationEngine(
         }
     }
 
-    // ready() applies Dart config after constructing the engine.
-    private val fusedClient: TraceletLocationClient by lazy {
-        createLocationClient(context, config)
-    }
+    private val fusedClient: TraceletLocationClient =
+        TraceletServices.getProvider(context).getLocationClient(context)
 
     @Volatile
     private var trackingCallback: TraceletLocationCallback? = null

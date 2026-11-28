@@ -794,7 +794,6 @@ data class TlAndroidConfig (
    * Resolves Issue #162.
    */
   val releaseWakelockWhenStationary: Boolean? = null,
-  val useLocationManager: Boolean? = null,
   val stationaryLocationUpdateInterval: Long? = null
 )
  {
@@ -810,9 +809,8 @@ data class TlAndroidConfig (
       val scheduleUseAlarmManager = pigeonVar_list[7] as Boolean?
       val foregroundService = pigeonVar_list[8] as TlForegroundServiceConfig?
       val releaseWakelockWhenStationary = pigeonVar_list[9] as Boolean?
-      val useLocationManager = pigeonVar_list[10] as Boolean?
-      val stationaryLocationUpdateInterval = pigeonVar_list[11] as Long?
-      return TlAndroidConfig(locationUpdateInterval, fastestLocationUpdateInterval, deferTime, allowIdenticalLocations, geofenceModeHighAccuracy, periodicUseForegroundService, periodicUseExactAlarms, scheduleUseAlarmManager, foregroundService, releaseWakelockWhenStationary, useLocationManager, stationaryLocationUpdateInterval)
+      val stationaryLocationUpdateInterval = pigeonVar_list[10] as Long?
+      return TlAndroidConfig(locationUpdateInterval, fastestLocationUpdateInterval, deferTime, allowIdenticalLocations, geofenceModeHighAccuracy, periodicUseForegroundService, periodicUseExactAlarms, scheduleUseAlarmManager, foregroundService, releaseWakelockWhenStationary, stationaryLocationUpdateInterval)
     }
   }
   fun toList(): List<Any?> {
@@ -827,7 +825,6 @@ data class TlAndroidConfig (
       scheduleUseAlarmManager,
       foregroundService,
       releaseWakelockWhenStationary,
-      useLocationManager,
       stationaryLocationUpdateInterval,
     )
   }
@@ -839,7 +836,7 @@ data class TlAndroidConfig (
       return true
     }
     val other = other as TlAndroidConfig
-    return TraceletApiPigeonUtils.deepEquals(this.locationUpdateInterval, other.locationUpdateInterval) && TraceletApiPigeonUtils.deepEquals(this.fastestLocationUpdateInterval, other.fastestLocationUpdateInterval) && TraceletApiPigeonUtils.deepEquals(this.deferTime, other.deferTime) && TraceletApiPigeonUtils.deepEquals(this.allowIdenticalLocations, other.allowIdenticalLocations) && TraceletApiPigeonUtils.deepEquals(this.geofenceModeHighAccuracy, other.geofenceModeHighAccuracy) && TraceletApiPigeonUtils.deepEquals(this.periodicUseForegroundService, other.periodicUseForegroundService) && TraceletApiPigeonUtils.deepEquals(this.periodicUseExactAlarms, other.periodicUseExactAlarms) && TraceletApiPigeonUtils.deepEquals(this.scheduleUseAlarmManager, other.scheduleUseAlarmManager) && TraceletApiPigeonUtils.deepEquals(this.foregroundService, other.foregroundService) && TraceletApiPigeonUtils.deepEquals(this.releaseWakelockWhenStationary, other.releaseWakelockWhenStationary) && TraceletApiPigeonUtils.deepEquals(this.useLocationManager, other.useLocationManager) && TraceletApiPigeonUtils.deepEquals(this.stationaryLocationUpdateInterval, other.stationaryLocationUpdateInterval)
+    return TraceletApiPigeonUtils.deepEquals(this.locationUpdateInterval, other.locationUpdateInterval) && TraceletApiPigeonUtils.deepEquals(this.fastestLocationUpdateInterval, other.fastestLocationUpdateInterval) && TraceletApiPigeonUtils.deepEquals(this.deferTime, other.deferTime) && TraceletApiPigeonUtils.deepEquals(this.allowIdenticalLocations, other.allowIdenticalLocations) && TraceletApiPigeonUtils.deepEquals(this.geofenceModeHighAccuracy, other.geofenceModeHighAccuracy) && TraceletApiPigeonUtils.deepEquals(this.periodicUseForegroundService, other.periodicUseForegroundService) && TraceletApiPigeonUtils.deepEquals(this.periodicUseExactAlarms, other.periodicUseExactAlarms) && TraceletApiPigeonUtils.deepEquals(this.scheduleUseAlarmManager, other.scheduleUseAlarmManager) && TraceletApiPigeonUtils.deepEquals(this.foregroundService, other.foregroundService) && TraceletApiPigeonUtils.deepEquals(this.releaseWakelockWhenStationary, other.releaseWakelockWhenStationary) && TraceletApiPigeonUtils.deepEquals(this.stationaryLocationUpdateInterval, other.stationaryLocationUpdateInterval)
   }
 
   override fun hashCode(): Int {
@@ -854,7 +851,6 @@ data class TlAndroidConfig (
     result = 31 * result + TraceletApiPigeonUtils.deepHash(this.scheduleUseAlarmManager)
     result = 31 * result + TraceletApiPigeonUtils.deepHash(this.foregroundService)
     result = 31 * result + TraceletApiPigeonUtils.deepHash(this.releaseWakelockWhenStationary)
-    result = 31 * result + TraceletApiPigeonUtils.deepHash(this.useLocationManager)
     result = 31 * result + TraceletApiPigeonUtils.deepHash(this.stationaryLocationUpdateInterval)
     return result
   }

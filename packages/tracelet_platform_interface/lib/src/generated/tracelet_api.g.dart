@@ -663,7 +663,6 @@ class TlAndroidConfig {
     this.scheduleUseAlarmManager,
     this.foregroundService,
     this.releaseWakelockWhenStationary,
-    this.useLocationManager,
     this.stationaryLocationUpdateInterval,
   });
 
@@ -689,8 +688,6 @@ class TlAndroidConfig {
   /// Resolves Issue #162.
   bool? releaseWakelockWhenStationary;
 
-  bool? useLocationManager;
-
   int? stationaryLocationUpdateInterval;
 
   List<Object?> _toList() {
@@ -705,7 +702,6 @@ class TlAndroidConfig {
       scheduleUseAlarmManager,
       foregroundService,
       releaseWakelockWhenStationary,
-      useLocationManager,
       stationaryLocationUpdateInterval,
     ];
   }
@@ -727,8 +723,7 @@ class TlAndroidConfig {
       scheduleUseAlarmManager: result[7] as bool?,
       foregroundService: result[8] as TlForegroundServiceConfig?,
       releaseWakelockWhenStationary: result[9] as bool?,
-      useLocationManager: result[10] as bool?,
-      stationaryLocationUpdateInterval: result[11] as int?,
+      stationaryLocationUpdateInterval: result[10] as int?,
     );
   }
 
@@ -760,7 +755,6 @@ class TlAndroidConfig {
           releaseWakelockWhenStationary,
           other.releaseWakelockWhenStationary,
         ) &&
-        _deepEquals(useLocationManager, other.useLocationManager) &&
         _deepEquals(
           stationaryLocationUpdateInterval,
           other.stationaryLocationUpdateInterval,

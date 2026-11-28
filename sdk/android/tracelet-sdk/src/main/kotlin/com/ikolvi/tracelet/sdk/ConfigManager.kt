@@ -291,8 +291,6 @@ class ConfigManager(context: Context) {
     fun getLocationUpdateInterval(): Long =
         getLong("locationUpdateInterval", DEFAULT_LOCATION_UPDATE_INTERVAL)
 
-    fun getUseLocationManager(): Boolean = getBool("useLocationManager", false)
-
     fun getStationaryLocationUpdateInterval(): Long =
         getLong("stationaryLocationUpdateInterval", 0L)
 

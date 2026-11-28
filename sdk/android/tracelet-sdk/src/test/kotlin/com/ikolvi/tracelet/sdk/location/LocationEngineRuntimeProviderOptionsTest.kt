@@ -114,15 +114,6 @@ class LocationEngineRuntimeProviderOptionsTest {
     }
 
     @Test
-    fun backendSelectionUsesConfigAppliedAfterEngineConstruction() {
-        whenever(configManager.getUseLocationManager()).thenReturn(true)
-        val watch = engine.watchPosition(emptyMap())
-        assertTrue(watch >= 0)
-        assertTrue(client.requests.isEmpty())
-        assertTrue(engine.stopWatchPosition(watch))
-    }
-
-    @Test
     fun nullOptionsRestoreConfiguredProviderValues() {
         engine.start()
         assertTrue(engine.updateLocationProviderOptions(1, 25.0))
