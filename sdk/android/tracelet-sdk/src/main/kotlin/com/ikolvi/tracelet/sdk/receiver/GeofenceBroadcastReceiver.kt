@@ -8,7 +8,6 @@ import android.util.Log
 import com.ikolvi.tracelet.sdk.ListenerEventSender
 import com.ikolvi.tracelet.sdk.TraceletBootstrap
 import com.ikolvi.tracelet.sdk.geofence.GeofenceManager
-import com.ikolvi.tracelet.sdk.location.StationaryExitMonitor
 import com.ikolvi.tracelet.sdk.wrapper.TraceletServices
 import com.ikolvi.tracelet.sdk.wrapper.TraceletGeofence
 import com.ikolvi.tracelet.sdk.wrapper.TraceletGeofencingEvent
@@ -34,13 +33,6 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
         val transitionType = event.geofenceTransition
         val triggeringGeofences = event.triggeringGeofences ?: emptyList<TraceletGeofence>()
         
-        if (intent.action == StationaryExitMonitor.ACTION) {
-            if (transitionType == 2) {
-                triggeringGeofences.forEach { StationaryExitMonitor.deliverSystemExit(it.requestId) }
-            }
-            return
-        }
-
         val location = event.triggeringLocation
         val lat = location?.latitude ?: 0.0
         val lng = location?.longitude ?: 0.0
