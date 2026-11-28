@@ -1,7 +1,7 @@
 group = "com.ikolvi.tracelet.flutter"
 version = "3.3.0"
 
-def forkSdkVersion = "3.8.10-memolanes-45119625"
+def forkSdkVersion = "3.8.10-memolanes-150d2b87"
 
 rootProject.allprojects {
     repositories {
@@ -9,7 +9,7 @@ rootProject.allprojects {
             forRepository {
                 ivy {
                     name = "TraceletFork"
-                    url = uri("https://github.com/kuailezhiyuan/Tracelet/releases/download/memolanes-android-45119625")
+                    url = uri("https://github.com/kuailezhiyuan/Tracelet/releases/download/memolanes-android-150d2b87")
                     patternLayout {
                         artifact("[artifact]-[revision](-[classifier]).[ext]")
                         ivy("ivy-[revision].xml")
