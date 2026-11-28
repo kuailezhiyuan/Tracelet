@@ -424,6 +424,7 @@ class TlMotionConfig {
     this.stillThreshold,
     this.stillSampleCount,
     this.enableGpsTremorOverride,
+    this.stationaryExitRadiusMeters,
   });
   final int? stopTimeout;
   final int? motionTriggerDelay;
@@ -447,8 +448,10 @@ class TlMotionConfig {
   final int? stationaryPeriodicInterval;
   final TlDesiredAccuracy? stationaryPeriodicAccuracy;
   final int? speedWakeConfirmCount;
+
   /// Appended to preserve wire indexes; null keeps native compatibility defaults.
   final bool? enableGpsTremorOverride;
+  final double? stationaryExitRadiusMeters;
 }
 
 class TlGeofenceConfig {
