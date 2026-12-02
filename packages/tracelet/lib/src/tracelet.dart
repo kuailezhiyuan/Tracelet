@@ -411,13 +411,25 @@ class Tracelet {
     return _stateFromMap(result);
   }
 
+  static const _recordingRecovery = MethodChannel(
+    'com.tracelet/recording_restore',
+  );
+
+  /// Whether the app requested an explicit pause before stopping iOS tracking.
+  static Future<bool> isContinuousRecordingPaused() async =>
+      await _recordingRecovery.invokeMethod<bool>('isRecordingPaused') ?? false;
+
+  /// Persists the app's pause intent before stopping iOS tracking.
+  static Future<void> setContinuousRecordingPaused(bool paused) =>
+      _recordingRecovery.invokeMethod<void>('setRecordingPaused', paused);
+
   /// Whether iOS restored an active continuous session in this process.
   ///
   /// Query before [ready] to decide whether to adopt the native recording.
   static Future<bool> hasRestoredContinuousRecording() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return false;
-    const channel = MethodChannel('com.tracelet/recording_restore');
-    return await channel.invokeMethod<bool>('isRecordingRestored') ?? false;
+    return await _recordingRecovery.invokeMethod<bool>('isRecordingRestored') ??
+        false;
   }
 
   /// Get a comprehensive diagnostic snapshot of the plugin's operational health.

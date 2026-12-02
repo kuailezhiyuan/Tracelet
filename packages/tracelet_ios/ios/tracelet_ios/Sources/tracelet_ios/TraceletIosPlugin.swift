@@ -157,8 +157,27 @@ public class TraceletIosPlugin: NSObject, FlutterPlugin, DartSyncInterceptor {
             binaryMessenger: registrar.messenger()
         )
         recoveryChannel.setMethodCallHandler { call, result in
-            guard call.method == "isRecordingRestored" else {
-                result(FlutterMethodNotImplemented)
+            do {
+                switch call.method {
+                case "isRecordingPaused":
+                    result(try recordingPaused())
+                    return
+                case "setRecordingPaused":
+                    guard let paused = call.arguments as? Bool else {
+                        result(FlutterError(code: "ARGUMENT", message: "Expected a pause flag", details: nil))
+                        return
+                    }
+                    try setRecordingPaused(paused)
+                    result(nil)
+                    return
+                case "isRecordingRestored":
+                    break
+                default:
+                    result(FlutterMethodNotImplemented)
+                    return
+                }
+            } catch {
+                result(FlutterError(code: "RECORDING_PAUSE", message: error.localizedDescription, details: nil))
                 return
             }
             let sdk = TraceletSdk.shared
@@ -200,6 +219,43 @@ public class TraceletIosPlugin: NSObject, FlutterPlugin, DartSyncInterceptor {
         }
     }
 
+    // An atomic file makes pause visible to the next process before the SDK stops.
+    private static func recordingPauseFile() throws -> URL {
+        try FileManager.default.url(for: .applicationSupportDirectory,
+            in: .userDomainMask, appropriateFor: nil, create: false)
+            .appendingPathComponent("tracelet-recording-paused")
+    }
+
+    private static func recordingPaused() throws -> Bool {
+        let file = try recordingPauseFile()
+        do {
+            _ = try Data(contentsOf: file)
+            return true
+        } catch {
+            let failure = error as NSError
+            guard failure.domain == NSCocoaErrorDomain,
+                  failure.code == NSFileReadNoSuchFileError else { throw error }
+            return false
+        }
+    }
+
+    private static func setRecordingPaused(_ paused: Bool) throws {
+        let file = try recordingPauseFile()
+        if paused {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
+                withIntermediateDirectories: true)
+            try Data([1]).write(to: file, options: .atomic)
+        } else {
+            do {
+                try FileManager.default.removeItem(at: file)
+            } catch {
+                let failure = error as NSError
+                guard failure.domain == NSCocoaErrorDomain,
+                      failure.code == NSFileNoSuchFileError else { throw error }
+            }
+        }
+    }
+
     // MARK: - UIApplicationDelegate (killed-state relaunch)
 
     public func application(
@@ -208,10 +264,13 @@ public class TraceletIosPlugin: NSObject, FlutterPlugin, DartSyncInterceptor {
     ) -> Bool {
         let launchedForLocation = (launchOptions?[UIApplication.LaunchOptionsKey.location] as? Bool) == true
         TraceletSdk.shared.logger.debug("didFinishLaunchingWithOptions: launchedForLocation=\(launchedForLocation)")
+        let backgroundWithoutOptions = launchOptions == nil && application.applicationState == .background
+        guard launchedForLocation || backgroundWithoutOptions,
+              (try? Self.recordingPaused()) == false else { return true }
         if launchedForLocation {
             TraceletSdk.shared.logger.debug("Killed-state relaunch detected — calling autoResumeTracking()")
             sdk.autoResumeTracking()
-        } else if launchOptions == nil && application.applicationState == .background {
+        } else {
             // UIScene can launch without the legacy .location key.
             let state = sdk.stateManager
             if state?.enabled == true,
