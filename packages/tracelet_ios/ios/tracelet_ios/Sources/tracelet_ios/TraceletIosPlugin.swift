@@ -151,6 +151,27 @@ public class TraceletIosPlugin: NSObject, FlutterPlugin, DartSyncInterceptor {
         let hostApiHeadless = isPrimary ? instance.headlessRunner! : HeadlessRunner()
         let hostApi = TraceletHostApiImpl(headlessRunner: hostApiHeadless)
         TraceletHostApiSetup.setUp(binaryMessenger: registrar.messenger(), api: hostApi)
+
+        let recoveryChannel = FlutterMethodChannel(
+            name: "com.tracelet/recording_restore",
+            binaryMessenger: registrar.messenger()
+        )
+        recoveryChannel.setMethodCallHandler { call, result in
+            guard call.method == "isRecordingRestored" else {
+                result(FlutterMethodNotImplemented)
+                return
+            }
+            let sdk = TraceletSdk.shared
+            // This query is for handoff before Dart calls ready(). The persisted
+            // launch flag alone cannot tell whether this process is tracking.
+            guard !sdk.isReadyState, let state = sdk.stateManager else {
+                result(false)
+                return
+            }
+            result(state.enabled && state.didLaunchInBackground
+                && state.sessionTrackingMode == .continuous
+                && sdk.locationEngine?.isTracking == true)
+        }
     }
 
     public func detachFromEngine(for registrar: FlutterPluginRegistrar) {
@@ -190,6 +211,16 @@ public class TraceletIosPlugin: NSObject, FlutterPlugin, DartSyncInterceptor {
         if launchedForLocation {
             TraceletSdk.shared.logger.debug("Killed-state relaunch detected — calling autoResumeTracking()")
             sdk.autoResumeTracking()
+        } else if launchOptions == nil && application.applicationState == .background {
+            // UIScene can launch without the legacy .location key.
+            let state = sdk.stateManager
+            if state?.enabled == true,
+               state?.sessionTrackingMode == .continuous,
+               sdk.configManager?.getStopOnTerminate() == false,
+               sdk.locationEngine?.isTracking == false {
+                sdk.logger.lifecycle("relaunch: attempting to restore continuous tracking on background launch")
+                sdk.autoResumeTracking()
+            }
         }
         return true
     }

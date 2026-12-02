@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert' show jsonEncode;
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 import 'package:tracelet_platform_interface/tracelet_platform_interface.dart';
@@ -408,6 +409,15 @@ class Tracelet {
   static Future<State> getState() async {
     final result = await _platform.getState();
     return _stateFromMap(result);
+  }
+
+  /// Whether iOS restored an active continuous session in this process.
+  ///
+  /// Query before [ready] to decide whether to adopt the native recording.
+  static Future<bool> hasRestoredContinuousRecording() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return false;
+    const channel = MethodChannel('com.tracelet/recording_restore');
+    return await channel.invokeMethod<bool>('isRecordingRestored') ?? false;
   }
 
   /// Get a comprehensive diagnostic snapshot of the plugin's operational health.
