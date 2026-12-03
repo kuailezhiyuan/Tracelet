@@ -11,8 +11,8 @@ let coreTarget: Target = FileManager.default.fileExists(atPath: coreInfoPlist.pa
     ? .binaryTarget(name: "TraceletCore", path: corePath)
     : .binaryTarget(
         name: "TraceletCore",
-        url: "https://github.com/kuailezhiyuan/Tracelet/releases/download/memolanes-core-8c500e46/TraceletCore.xcframework.zip",
-        checksum: "824dde2ca3b30b3a3077cb914c9ec709c73d51789bdc142652438aa578b5774e"
+        url: "https://github.com/kuailezhiyuan/Tracelet/releases/download/tracelet-5d59b58ff49dac524fe5b1f470892aaf96d169bd/TraceletCore.xcframework.zip",
+        checksum: "c9e3ce535d9df516c14c270b1d5ae66c9682e2789bd3de23377c741ea4a122ac"
     )
 
 let package = Package(
