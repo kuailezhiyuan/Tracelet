@@ -19,12 +19,15 @@ concurrency:
 
 jobs:
   ios:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: sdk/rust-core
       - name: Build XCFramework
         run: |
           bash sdk/rust-core/build-ios.sh
@@ -48,12 +51,17 @@ jobs:
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: sdk/rust-core
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
       - uses: android-actions/setup-android@v4.0.4
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
       - name: Set up Rust Android toolchain
         run: |
           sdkmanager "ndk;$NDK_VERSION" "platforms;android-36"
