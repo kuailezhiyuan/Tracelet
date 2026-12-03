@@ -1,0 +1,119 @@
+name: Fork binary release
+
+on:
+  push:
+    branches: [main, codex/fork-release-test]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to GitHub Releases after building
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-release-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build XCFramework
+        run: |
+          bash sdk/rust-core/build-ios.sh
+          git diff --exit-code -- sdk/ios/Sources/TraceletSDK/tracelet_core.swift sdk/ios/Sources/TraceletSDK/tracelet_coreFFI.h
+          cd sdk/rust-core/out
+          ditto -c -k --keepParent TraceletCore.xcframework TraceletCore.xcframework.zip
+      - name: Build Swift SDK against the new framework
+        run: xcodebuild build -scheme TraceletSDK -destination 'generic/platform=iOS Simulator'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fork-ios
+          path: sdk/rust-core/out/TraceletCore.xcframework.zip
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-latest
+    env:
+      NDK_VERSION: 28.2.13676358
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Set up Rust Android toolchain
+        run: |
+          sdkmanager "ndk;$NDK_VERSION" "platforms;android-36"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          cargo install cargo-ndk --version 4.1.2 --locked
+      - name: Build AAR and Ivy metadata
+        run: |
+          bash scripts/prepare_android_git.sh
+          python3 scripts/prepare_fork_release.py stage-android sdk/android/tracelet-sdk/build/fork-repository release-android
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fork-android
+          path: release-android
+          if-no-files-found: error
+
+  publish:
+    if: |
+      (github.ref_name == 'main' || github.ref_name == 'codex/fork-release-test') &&
+      (github.event_name == 'push' || inputs.publish)
+    needs: [ios, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: fork-*
+          merge-multiple: true
+          path: release-assets
+      - name: Publish fork release
+        run: |
+          set -euo pipefail
+          tag="tracelet-$GITHUB_SHA"
+          draft=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | {tag_name, draft}' | jq -rs --arg tag "$tag" '.[] | select(.tag_name == $tag) | .draft')
+          if [[ "$draft" == false ]]; then
+            echo "Release $tag is already published"
+            exit 0
+          fi
+
+          python3 scripts/prepare_fork_release.py configure . release-assets "$GITHUB_REPOSITORY" "$tag"
+          git add Package.swift packages/tracelet_android/android/build.gradle
+          tree=$(git write-tree)
+          existing_tag=$(git ls-remote --refs origin "refs/tags/$tag")
+          if [[ -n "$existing_tag" ]]; then
+            git fetch --no-tags origin "refs/tags/$tag"
+            test "$(git rev-parse 'FETCH_HEAD^{tree}')" = "$tree"
+            test "$(git rev-parse FETCH_HEAD^)" = "$GITHUB_SHA"
+          else
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            release_commit=$(git commit-tree "$tree" -p "$GITHUB_SHA" -m "Pin binaries for $tag")
+            git push origin "$release_commit:refs/tags/$tag"
+          fi
+
+          if [[ -z "$draft" ]]; then
+            gh release create "$tag" --verify-tag --draft --prerelease \
+              --title "$tag" --notes "Built from source commit $GITHUB_SHA."
+          fi
+          gh release upload "$tag" release-assets/* --clobber
+          gh release edit "$tag" --draft=false
