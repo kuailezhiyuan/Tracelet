@@ -3,8 +3,21 @@ version = "3.3.0"
 
 
 
-allprojects {
+rootProject.allprojects {
     repositories {
+        exclusiveContent {
+            forRepository {
+                ivy {
+                    url = uri("https://github.com/kuailezhiyuan/Tracelet/releases/download/v3.8.10-memolanes-760e69fa")
+                    patternLayout {
+                        artifact("[artifact]-[revision](-[classifier]).[ext]")
+                        ivy("[module]-[revision].[ext]")
+                    }
+                    metadataSources { gradleMetadata() }
+                }
+            }
+            filter { includeVersion("com.ikolvi", "tracelet-sdk", "3.8.10-memolanes-760e69fa") }
+        }
         google()
         mavenCentral()
     }
@@ -48,7 +61,7 @@ android {
         // Tracelet SDK — standalone geolocation engine
         // Resolved from Maven Central when published, substituted with local
         // module via includeBuild during development.
-        api("com.ikolvi:tracelet-sdk:3.8.10")
+        api("com.ikolvi:tracelet-sdk:3.8.10-memolanes-760e69fa")
 
         // Version floor for Play Services Location (see issue #263).
         //

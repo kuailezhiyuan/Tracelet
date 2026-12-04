@@ -28,7 +28,8 @@ dependencies:
     sdk: flutter
   flutter_web_plugins:
     sdk: flutter
-  tracelet_platform_interface: ^3.8.10
+  tracelet_platform_interface:
+    path: ../tracelet_platform_interface
   web: ^1.1.1
 
 dev_dependencies:

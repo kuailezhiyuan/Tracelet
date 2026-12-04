@@ -23,7 +23,8 @@ let package = Package(
         ),
         .binaryTarget(
             name: "TraceletCore",
-            path: "sdk/rust-core/out/TraceletCore.xcframework"
+            url: "https://github.com/kuailezhiyuan/Tracelet/releases/download/v3.8.10-memolanes-760e69fa/TraceletCore.xcframework.zip",
+            checksum: "378605738da9f8692fced191b209ca915e742cc92e0b7d1693db8abd339f8c36"
         ),
         .testTarget(
             name: "TraceletSDKTests",
